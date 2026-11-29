@@ -12,13 +12,13 @@ contact:
 
 summary:
   ko: |
-    결제·쿠폰·포인트처럼 돈이 오가는 시스템과 커머스 가격 데이터 파이프라인을 Kotlin·Spring으로 5년 8개월(2021~) 개발해 온 백엔드 엔지니어입니다.
-    중복 청구·응답 유실·미수처럼 정합성이 깨지는 경로를 먼저 찾아 막고, 실패해도 스스로 복구되는 구조로 운영합니다.
-    전기차 충전 서비스에서 결제 시스템을 초기 설계부터 운영까지 맡았고, 지금은 충전 플랫폼을 담당하며 사내 AI 에이전트와 코드리뷰 자동화도 직접 만들어 운영합니다.
-  en: |
-    Kotlin/Spring backend engineer since 2021, building payment, coupon, and points systems and pricing pipelines.
-    I look for the paths where money data can go wrong, such as duplicate charges, lost responses, and unpaid balances, close them first, and design systems that recover on their own after failures.
-    At VoltUp, an EV charging service, I owned the payment system from initial design through operations. I now own the charging platform and also build and run internal AI agents and automated code review.
+    저나 다른 사람이 겪는 불편을 기능으로 해결하고, 실제로 일이 편해졌다는 말을 들을 때 가장 즐겁습니다.
+    Kotlin과 Spring으로 결제 시스템과 커머스 가격 데이터 파이프라인을 개발했습니다. 볼트업에서는 결제 시스템의 설계부터 운영까지 맡았고, 충전 플랫폼과 함께 고객 앱 기능과 운영 도구도 만들었습니다.
+    다음에는 여러 나라의 고객이 쓰는 제품에서 문제를 정의하고 첫 버전을 출시한 뒤, 고객이 실제로 어떻게 쓰는지 보며 개선하고 싶습니다.
+  en: >-
+    I love building things that solve problems I’ve run into myself or make someone else’s work easier.
+    I’ve built payment systems and e-commerce pricing pipelines with Kotlin and Spring. At VoltUp, I took a payment system from initial design into production and ran it after launch. I’ve also built EV charging services, features for the customer app, and internal tools.
+    I’d like to build a product for customers in different countries. I want to help decide what to build, ship the first version, and improve it based on how people actually use it.
 
 languages_note:
   ko: 한국어 — 네이티브

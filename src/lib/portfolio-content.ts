@@ -1121,8 +1121,8 @@ export const kakaoPiccomaPortfolio: PortfolioContent = {
     {
       slug: 'multi-pg-payment',
       title: {
-        ko: '멀티 벤더 결제 시스템 및 미수 복구 안정화',
-        en: 'Multi-Vendor Payment System and Arrears Recovery',
+        ko: '결제사 3곳 연동과 결제 누락·중복 방지',
+        en: 'Payment Processing and Recovery Across Providers',
       },
       period: {
         ko: '2024.10 - 현재',
@@ -1136,95 +1136,104 @@ export const kakaoPiccomaPortfolio: PortfolioContent = {
         ko: '서비스 초기 설계부터 구현까지 전담',
         en: 'Owned the service from initial design to implementation',
       },
-      summary: {
-        ko:
-          '결제 서비스 초기 설계부터 구현까지 전담하며 단일 결제 구조를 멀티 벤더 모듈로 확장하고, DLQ 기반 미수 처리와 DB 승인권 기반 중복 결제 방지 체계를 구축했습니다. READY 고아 주문과 AUTHORIZED 체류 건을 자동 복구·수동 판단 경로로 연결해 결과 미확정 상태를 추적 가능하게 만들었습니다.',
-        en:
-          'Led the end-to-end architecture and implementation of VoltUp\'s payment platform, evolving a single-provider system into a multi-provider module featuring DLQ-based recovery and atomic database approval locks to eliminate duplicate charges. Connected stranded READY and AUTHORIZED states to automated recovery and operator-review paths so indeterminate outcomes remain traceable.',
-      },
-      challenge: {
-        ko:
-          '복수 벤더를 같은 확장 지점으로 수용하는 것뿐 아니라, Redis 락 만료·PG 응답 유실·DB 롤백·벤더 변경이 겹쳐도 같은 주문이 재승인되지 않는 최종 안전장치와 복구 경계가 필요했습니다.',
-        en:
-          'Beyond supporting multiple providers through one extension point, the service needed a final safety boundary that prevents reapproval across Redis-lock expiry, lost payment-gateway responses, database rollbacks, and provider changes, with clear recovery ownership.',
-      },
+      summary: localized(
+        '카카오페이, 토스페이먼츠, 카카오T를 연동하는 결제 서비스를 설계하고 운영했습니다. 충전 종료부터 결제 승인까지 각 단계에서 재시도해도 되는 조건을 정하고, 주문 기록과 결제 요청을 대조했습니다.',
+        'I designed and operated a payment service for Kakao Pay, Toss Payments and Kakao T, a Korean mobility platform. I defined when each step from session completion to payment authorization could safely retry and reconciled orders against payment requests.',
+      ),
+      challenge: localized(
+        '충전이 끝나도 주문과 결제 기록이 어긋나는 경우가 있었습니다. 주문을 완료로 저장한 뒤 충전기 조회에 실패하면 결제 요청이 빠졌습니다. 종료 메시지를 다시 보내도 이미 완료된 주문이라 건너뛰었습니다. 반대로 Redis 잠금이 만료돼 두 요청이 동시에 진행되면 완료 이벤트가 두 번 발행됐습니다.',
+        'A failed charger lookup could leave a completed order without a payment request. Replaying the stop event skipped the order because it was already complete. I also reproduced the opposite failure. Two requests continued after a Redis lock expired and both published a completion event.',
+      ),
       actions: [
-        {
-          ko: '추상 클래스 기반 벤더 전략 패턴으로 PG사 통합 아키텍처를 구성했습니다.',
-          en: 'Built a payment-gateway integration architecture using an abstract-class-based provider strategy.',
-        },
-        {
-          ko: 'GCP Pub/Sub 기반 DLQ 패턴을 구현하고 실패 이벤트를 별도 큐로 격리해 미수 처리 대상이 추적 가능하도록 구성했습니다.',
-          en: 'Implemented a GCP Pub/Sub dead-letter-queue pattern that isolates failed events and keeps failed-payment recovery traceable.',
-        },
-        {
-          ko: 'PG 호출 직전 `payments.status`를 `AUTHORIZED`로 조건부 전이하는 DB 승인권을 두어, 상태 저장소가 한 주문의 승인 주체를 원자적으로 선점하도록 설계했습니다.',
-          en: 'Used a conditional MySQL update to set `payments.status` to `AUTHORIZED` before calling the payment gateway. Only the request that updated the row could submit the charge.',
-        },
-        {
-          ko: '결제 확정 트랜잭션에서 미수 부기를 분리해 부기 락 경합이 승인 성공을 되감지 않게 하고, 미수 재결제에서 포인트가 이중 차감되거나 현재 설정이 과거 주문에 소급되던 경로를 교정했습니다.',
-          en: 'Separated unpaid-balance bookkeeping from payment confirmation so ledger-lock contention cannot roll back an approval, while correcting duplicate point deductions and preventing current settings from being applied retroactively during retries.',
-        },
-        {
-          ko: '결제 실패를 원인별로 나눴습니다. 카드사 거절·잔액 부족처럼 PG가 거절을 확정한 건만 실패·미수로 기록하고 메시지를 종료(ACK)해 같은 거절을 PG에 반복 호출하지 않게 했고, 응답 유실·타임아웃처럼 결과를 모르는 시스템 사유는 미수를 만들지 않고 AUTHORIZED로 남겨 고객에게 미수·충전 차단·미납 알림이 걸리지 않게 했습니다.',
-          en: 'Split payment failures by cause. Only definitive gateway declines, such as card declines or insufficient funds, become failed payments with an unpaid balance, and their messages are acknowledged so the same decline is not retried against the gateway. Unknown outcomes caused by our side or the network, such as lost responses and timeouts, stay AUTHORIZED without an unpaid balance, so customers are not blocked from charging or sent overdue notices.',
-        },
-        {
-          ko: 'AUTHORIZED로 남은 건이 다시 들어오면 PG 실승인 조회를 먼저 거치게 하고, 실승인이면 자동 PAID 백필, 미승인 확정이면 승인권 반납 후 정상 재승인, 판단 불가면 차단과 Slack 알림 후 사유를 남겨야 하는 수동 반납 API로 나눴습니다. READY 고아 주문은 상태 동기화·이벤트 재발행으로 복구했습니다.',
-          en: 'When an AUTHORIZED payment re-enters, it first queries the gateway: approved payments are backfilled to PAID, confirmed non-approvals release ownership and approve normally, and undetermined ones are blocked with a Slack alert and can only be released through a manual API that requires a reason. Orphaned READY orders are recovered through state sync and event republishing.',
-        },
+        localized(
+          '충전기 조회에 성공한 뒤에만 주문을 완료하고, DB에서 주문 행을 잠근 뒤 상태를 실제로 바꾼 요청만 완료 이벤트를 발행하도록 했습니다.',
+          'I moved the charger lookup ahead of order completion. Under a database row lock, only the request that changed the order state could publish the completion event.',
+        ),
+        localized(
+          '결제사별 승인·취소 처리를 공통 인터페이스로 통합했습니다. 재결제 전에 요청자와 결제수단 소유자가 일치하는지 검증하고, 동일 주문의 중복 요청에는 처리 중인지 이미 결제됐는지 즉시 응답합니다.',
+          'I integrated authorization and cancellation through one provider interface. Retries check payment method ownership, and duplicate requests immediately report whether payment is in progress or complete.',
+        ),
+        localized(
+          '결제 요청을 처리할 때 DB 연결을 얻지 못하면 Pub/Sub에 재전달을 요청합니다. 반복해서 실패한 요청은 별도 큐에 격리해 원인을 조사할 수 있도록 했습니다.',
+          'When the payment worker could not acquire a database connection, it requested redelivery from Pub/Sub. A dead-letter queue isolated repeated failures for investigation.',
+        ),
+        localized(
+          'MySQL에서 결제 상태를 조건부로 갱신하고, 갱신에 성공한 요청만 결제사에 승인을 요청하도록 했습니다. 결제 확정과 미수 기록을 별도 트랜잭션으로 분리해 미수 처리 중 잠금 경합이 승인 결과를 되돌리지 않도록 했습니다.',
+          'A conditional MySQL update allowed one worker per order to submit a charge. I separated payment confirmation from unpaid-balance updates so contention on the latter could not roll back the former.',
+        ),
+        localized(
+          '결제사가 거절을 확정한 경우에만 미수로 기록합니다. 응답이 끊기면 재승인을 보류하고 기존 승인 내역을 조회합니다. 승인 여부를 확인할 수 없는 건은 운영자가 근거를 검토하도록 남겼습니다.',
+          'Only a confirmed decline creates an unpaid balance. After a lost response, the service checks the original authorization before retrying and flags unresolved cases for manual review.',
+        ),
         {
           ko: 'VoC 대응을 위해 운영자가 미수는 그대로 둔 채 충전 차단만 해제할 수 있는 제외 플래그를 billing·앱 서버·운영 콘솔에 추가하고, 카드사 거절 같은 일상적 실패가 ERROR로 잡히던 로그 레벨을 벤더별로 재분류해 진짜 시스템 오류만 경보에 남겼습니다.',
           en: 'For customer-support cases, added an exclusion flag across billing, the app server, and the operations console that lifts the charging block while keeping the unpaid balance, and reclassified per-provider log levels so everyday declines no longer raise ERROR alerts and only real system errors do.',
         },
         localized("요금 오적용 신고를 로그·감사 기록·운영 DB 대조로 추적해 원인을 코드가 아닌 구역 편성 데이터로 확정하고, 대상 기간 전수를 분류해 오적용 220건·893,812원을 산정했습니다.", "Traced a reported pricing error through logs, audit records, and production data, confirmed the cause was zone-assignment master data rather than code, and classified every order in the affected period to quantify 220 mischarged sessions totaling KRW 893,812."),
-        localized("미결제 점검 배치에 실제 승인 조회를 연결해 응답 유실로 남은 결제 상태를 자동 복구하고, 결과가 미확정인 건은 재승인 없이 운영 판단 대상으로 보존", "Queried payment providers to reconcile unpaid orders after a lost response, without submitting another charge"),
       ],
       engineeringViews: [
-        {
-          ko: '결제 요청, 포인트 hold/confirm, 성공·실패 업데이트를 PaymentProcessor 중심으로 묶어 상태 전이를 한 곳에서 추적할 수 있게 설계했습니다.',
-          en: 'Centered request orchestration, point hold/confirm, and success/failure transitions around PaymentProcessor so state changes remain traceable in one place.',
-        },
-        {
-          ko: 'Redis 락은 요청 동시성을 줄이는 1차 장치로 두고, 돈이 움직이기 직전에는 DB 조건부 UPDATE가 최종 직렬화를 보장하도록 방어선을 분리했습니다.',
-          en: 'Kept Redis locks as a first-line concurrency control, while making a conditional DB update the final serialization boundary immediately before money moves.',
-        },
-        {
-          ko: '"결제 실패"를 고객 사유와 시스템 사유로 나눠 봤습니다. 결과를 모르는 건까지 미수로 잡으면 우리 쪽 문제로 고객이 충전 차단과 미납 알림을 받게 되므로, 미수는 PG가 거절을 확정했을 때만 만들고 나머지는 승인권을 쥔 채 시스템이 확인하도록 했습니다.',
-          en: 'I treated "payment failure" as two different things: customer-side and system-side. Counting unknown outcomes as unpaid would block customers and send overdue notices for our own problems, so an unpaid balance is created only when the gateway definitively declines; everything else keeps ownership while the system verifies the outcome.',
-        },
-        {
-          ko: '승인 결과가 명확하면 PAID/FAILED로 전이하고 결과가 불확실하면 AUTHORIZED에 남기는 fail-closed 모델로, 가용성보다 이중 청구 방지를 우선했습니다.',
-          en: 'Used a fail-closed model: transition to PAID/FAILED only for definitive outcomes and retain AUTHORIZED when uncertain, prioritizing duplicate-charge prevention over automatic availability.',
-        },
-        {
-          ko: '동일 주문을 8개 스레드로 동시에 선점하는 실 MySQL 테스트를 두어 정확히 1건만 승인권을 얻는지 검증하고, 목 테스트가 놓치는 조건부 UPDATE의 직렬화 보장을 회귀 테스트로 고정했습니다.',
-          en: 'Ran eight concurrent requests for the same order against MySQL and verified that only one could proceed to the gateway.',
-        },
+        localized(
+          '주문 완료와 결제 승인은 각각 중복을 막아야 합니다. 주문 상태를 한 번만 바꿔도 이미 발행한 결제 요청은 다시 전달될 수 있기 때문입니다.',
+          'Order completion and payment authorization each need a duplicate check. A message can be delivered twice even if the order changed state only once.',
+        ),
+        localized(
+          '완료 이벤트 발행 여부는 주문과 별도로 대조했습니다. DB 커밋 직후 프로세스가 종료되면 주문 상태만으로는 메시지가 전달됐는지 알 수 없습니다.',
+          'I reconciled event delivery independently of order status. If a process stops just after a database commit, a completed order alone cannot prove its message reached billing.',
+        ),
+        localized(
+          '재결제 시에는 원래 주문의 포인트 사용 조건을 유지했습니다. 포인트가 두 번 차감되거나 변경된 정책이 과거 주문에 적용되는 경로를 수정했습니다.',
+          'I preserved the original points policy on retries, preventing repeat deductions or retroactive changes to an existing order.',
+        ),
+        localized(
+          '승인 응답이 오지 않았을 때 고객에게 미납 알림을 보내거나 다음 충전을 차단하지 않도록 배치에서 결제사 기록을 다시 조회했습니다.',
+          'A reconciliation job checked provider records after lost responses so uncertain payments would not trigger overdue notices or block a driver’s next session.',
+        ),
       ],
       outcomes: [
+        localized(
+          '배포 후 30분 동안 완료된 주문 554건 중 별도 정산하는 로밍 주문 131건을 제외했습니다. 대상 423건 모두에서 주문 서비스가 결제 요청을 한 번 발행하고 결제 서비스가 한 번 수신했음을 확인했습니다.',
+          'In the first 30 minutes after rollout, 554 orders completed. I excluded 131 roaming orders settled separately and verified exactly one payment request sent and received for each of the remaining 423 orders.',
+        ),
+        localized(
+          '결제수단이 연결된 운영 결제 이력 1,030만 건을 대조해 결제자와 결제수단 소유자가 다른 사례가 없음을 확인했습니다.',
+          'I audited 10.3 million production payments with a linked payment method and found no mismatches between the payer and the method owner.',
+        ),
+      ],
+      note: localized(
+        '검수 환경에서 정상 종료, 충전기 조회 오류 후 복구, 종료 메시지가 먼저 도착한 경우를 각각 재현했습니다. 세 경우 모두 주문과 완료 이벤트, 결제 요청이 하나씩 생성됐습니다.',
+        'I tested normal completion, recovery from a failed charger lookup and a stop event arriving before the start event in staging. Each case produced one order, one completion event and one payment request.',
+      ),
+      tech: ['Kotlin', 'Spring Boot', 'Spring Batch', 'GCP Pub/Sub', 'MySQL', 'Redis', 'Cloud SQL'],
+      comparisons: [
         {
-          ko: '복수 PG를 단일 인터페이스로 통합하고, 새로운 벤더가 추가돼도 같은 구조로 확장 가능한 결제 아키텍처를 만들었습니다.',
-          en: 'Built a payment architecture that integrates multiple payment providers behind one interface and remains extensible as providers are added.',
-        },
-        {
-          ko: 'DLQ 기반 미수 처리와 READY/AUTHORIZED 상태별 복구 경로를 운영에 적용해 실패 지점을 자동 복구 또는 수동 판단 가능한 상태로 표면화했습니다.',
-          en: 'Applied dead-letter-queue handling and state-specific recovery paths for READY and AUTHORIZED payments, making each failure either automatically recoverable or explicitly reviewable by an operator.',
-        },
-        {
-          ko: '응답 유실·타임아웃 같은 시스템 사유가 고객 미수·충전 차단으로 번지지 않게 하고, 결과 미확정 건은 PG 조회로 자동 확정하거나 운영자가 판단할 수 있게 표면화했습니다.',
-          en: 'Kept system-side failures such as lost responses and timeouts from turning into customer unpaid balances or charging blocks, and resolved indeterminate payments automatically through gateway lookups or surfaced them for operator decisions.',
-        },
-        {
-          ko: '승인 성공 후 DB 경합·응답 유실·다른 PG로의 재시도가 이중 청구로 번지는 경로를 상태 기반으로 차단했습니다.',
-          en: 'Blocked paths where post-approval database contention, lost responses, or retries through a different payment provider could lead to duplicate charges.',
+          title: localized('결제 단계별 재시도 기준', 'When is a retry safe?'),
+          columns: [localized('관측한 상황', 'Observed failure'), localized('처리 기준', 'Decision')],
+          rows: [
+            {
+              label: localized('주문 생성', 'Order creation'),
+              values: [
+                localized('종료 메시지가 먼저 도착해 주문이 없거나 초기 상태입니다.', 'The stop event arrives while the order is missing or still initializing.'),
+                localized('최초 발행 시점부터 최대 30분간 종료 메시지의 재전달을 요청합니다.', 'Request redelivery for up to 30 minutes from the original publication time.'),
+              ],
+            },
+            {
+              label: localized('주문 완료', 'Order completion'),
+              values: [
+                localized('잠금이 만료돼 두 요청이 동시에 진행됩니다.', 'Two requests proceed after a lock expires.'),
+                localized('주문 행을 잠그고 상태를 다시 확인합니다. 이미 완료된 주문은 이벤트를 추가로 발행하지 않습니다.', 'Lock the order row and recheck its state. Skip publication if the order has already completed.'),
+              ],
+            },
+            {
+              label: localized('결제 승인', 'Authorization'),
+              values: [
+                localized('결제사에 요청을 보냈지만 응답을 받지 못했습니다.', 'A payment request was sent but no response arrived.'),
+                localized('기존 승인 내역을 조회합니다. 미승인이 확인될 때만 새 승인 요청을 허용합니다.', 'Check the original authorization. Allow a new attempt only after confirming the first did not go through.'),
+              ],
+            },
+          ],
+          note: localized('동일 주문에 8개 스레드가 동시에 접근한 MySQL 시험에서 한 건만 결제 승인 권한을 얻었습니다.', 'In a MySQL concurrency test, only one of eight threads could submit a charge for the same order.'),
         },
       ],
-      note: {
-        ko: '멀티 PG 확장성뿐 아니라 결제 상태머신, 원자적 승인권, 결과 미확정 복구 경계를 함께 설명할 수 있는 프로젝트입니다.',
-        en: 'A project that demonstrates multi-provider extensibility, payment state machines, atomic approval ownership, and recovery boundaries for indeterminate outcomes.',
-      },
-      tech: ['Kotlin', 'Spring Boot', 'Spring Batch', 'GCP Pub/Sub', 'Cloud SQL'],
       diagrams: [
         {
           title: {
@@ -1268,8 +1277,8 @@ export const kakaoPiccomaPortfolio: PortfolioContent = {
     {
       slug: 'charging-platform-reliability',
       title: {
-        ko: '충전 플랫폼 운영 안정화 및 분산 트레이싱 적용',
-        en: 'EV Charging Reliability and Distributed Tracing',
+        ko: '충전 플랫폼 안정화와 DB 점검 중 충전 종료 처리',
+        en: 'EV Charging Reliability During Database Maintenance',
       },
       period: {
         ko: '2026.08 - 현재',
@@ -1279,27 +1288,28 @@ export const kakaoPiccomaPortfolio: PortfolioContent = {
         ko: 'LG유플러스 볼트업',
         en: 'LG Uplus VoltUp',
       },
-      roleLabel: {
-        ko: '그리드 스쿼드 — 충전기 통신 서버(CSMS)와 충전 경로 담당',
-        en: 'Grid squad — owner of the charger communication server (CSMS) and charging path',
-      },
-      summary: {
-        ko:
-          '충전기 통신 서버(CSMS)와 충전 경로를 맡아, 충전 주문 처리를 앱 부가 기능에서 분리하고 원격 충전 시작 실패와 고객에게 잘못 전달되던 실패 알림을 원인별로 정리했습니다.',
-        en:
-          'Took over the charger communication server (CSMS) and charging path, separated charging-order processing from non-essential app features, and resolved remote-start failures and false failure alerts by root cause.',
-      },
-      challenge: {
-        ko:
-          '충전 주문 처리가 앱의 부가 기능과 같은 서비스에 묶여 있어, 차량 조회 같은 외부 연동이 느려지면 충전 시작까지 영향을 받을 수 있었습니다. 원격 충전 시작은 충전기 펌웨어, CSMS, 앱 서버가 함께 관여해 실패 원인이 한곳에 보이지 않았고, 서비스 사이에서 추적 정보가 끊겨 충전 1건의 흐름을 따라가기도 어려웠습니다.',
-        en:
-          'Charging-order processing shared a service with non-essential app features, so slow external integrations such as vehicle lookups could delay charging starts. Remote starts involve charger firmware, CSMS, and the app server, so failure causes were not visible in one place, and tracing context was lost between services, making a single charging session hard to follow.',
-      },
+      roleLabel: localized('충전기 통신 서버와 충전 주문 처리 담당', 'Charger communications and order processing'),
+      summary: localized(
+        '운영 DB 업그레이드 중에도 고객이 충전을 끝낼 수 있도록 종료 요청을 보관하는 공통 모듈을 설계했습니다. 점검 중 받은 280건을 복구 후 모두 자동으로 처리했습니다.',
+        'I built a shared module so drivers could end charging sessions during a production database upgrade. It buffered 280 stop requests and replayed all of them after recovery.',
+      ),
+      challenge: localized(
+        '충전이 끝나고 차량이 떠난 뒤에는 충전기에서 보낸 종료 요청을 다시 받기 어렵습니다. 점검 중 받은 종료 요청을 보관하되, 같은 커넥터에서 다음 충전이 시작된 뒤에 이전 요청이 처리되는 경우까지 고려해야 했습니다.',
+        'Once a driver leaves, recovering a lost stop request from the charger is difficult. We needed to preserve the original request without letting a delayed replay clear the next session on the same connector.',
+      ),
       actions: [
-        {
-          ko: '충전 시작에 꼭 필요한 주문 경로만 별도 서비스로 분리하고, 배포 순서와 기동 검증(부팅 스모크 테스트)을 정의해 2026.09부터 운영 환경에서 운영했습니다.',
-          en: 'Moved only the order path required to start charging into a dedicated service, defined its deployment order and startup smoke test, and ran it in production from Sep 2026.',
-        },
+        localized(
+          '점검 중에는 새 충전을 제한하고 충전기 조회에 읽기 복제본을 사용했습니다. 공통 모듈이 종료 요청을 수신 시각과 함께 보관한 뒤 DB가 복구되면 담당 서비스가 원래 처리 로직을 다시 실행하도록 했습니다.',
+          'During maintenance I restricted new starts and routed charger lookups to a read replica. The module stored stop requests with their original timestamps. After recovery, each service replayed its own requests through its existing processing code.',
+        ),
+        localized(
+          '충전기 통신 서버(CSMS)에서 충전 건이 일치할 때만 커넥터 상태를 변경하고, 자동 종료 조건을 지우기 전에 등록 시각과 요청 식별자를 확인했습니다.',
+          'The charging station management system (CSMS) updated a connector only if its session matched. Before clearing a stop rule, it checked when the rule was created and which request set it.',
+        ),
+        localized(
+          '충전 주문 처리를 별도 서비스로 분리해 앱의 차량 조회 같은 부가 기능이 지연돼도 충전을 시작할 수 있게 했습니다.',
+          'I isolated charging orders in a dedicated service so slow vehicle lookups and other app features could not delay a charging start.',
+        ),
         {
           ko: '원격 충전 시작 실패를 4가지 유형으로 분류하고, 규격에 맞지 않는 충전기 메시지 격리, 동시 요청 간 충돌 해소, 오프라인 충전기의 재전송 폭주 차단으로 하나씩 해결했습니다.',
           en: 'Classified remote-start failures into four types and fixed each by isolating non-compliant charger messages, resolving conflicts between simultaneous requests, and blocking retransmission floods from chargers coming back online.',
@@ -1310,40 +1320,69 @@ export const kakaoPiccomaPortfolio: PortfolioContent = {
         },
         localized("같은 충전기 메시지가 동시에 들어와 같은 행 UPDATE가 최대 1.48초 대기하던 락 경합을, 원자적 TTL 캐시로 선점한 요청만 DB를 갱신하게 바꿔 해소했습니다.", "Removed row-lock contention where simultaneous messages from one charger made updates to the same row wait up to 1.48 seconds, using an atomic TTL cache so only the first request writes to the database."),
         localized("충전기 연결·해제를 즉시 반영하고 5분마다 다시 맞춰 앱에 통신 불가 충전기를 표시했습니다. 주기당 1만 건 상한으로 배포 직후 갱신 15만 건이 몰리는 것을 막았습니다(4개 서비스).", "Reflected charger connect and disconnect events immediately, with a reconciliation every five minutes, so the app shows chargers that are offline; capped each cycle at 10,000 updates to avoid a burst of 150,000 right after deployments (four services)."),
-        {
-          ko: '인수 후 충전 플랫폼 문서 38편과 증상별 런북 12종을 직접 작성해, 처음 맡는 사람도 장애 증상에서 원인까지 따라갈 수 있게 정리했습니다.',
-          en: 'After taking over the platform, wrote 38 documents and 12 symptom-based runbooks so new owners can trace an incident from symptom to root cause.',
-        },
-        {
-          ko: '충전 1건을 8개 서비스에 걸쳐 추적하는 표준은 「서비스 간 관측 표준(OpenTelemetry)」 프로젝트로 따로 정리했습니다.',
-          en: 'The standard for tracing one charging session across 8 services is covered separately in the "Cross-Service Observability Standard (OpenTelemetry)" project.',
-        },
+        localized(
+          '플랫폼 문서 38편과 런북 12종을 작성하고 실제 충전 메시지로 인수인계 실습을 진행했습니다. 온콜 가이드에는 증상 11가지에 맞춰 BigQuery, MySQL, OpenSearch 조회식 33종과 결과별 다음 조치를 정리했습니다.',
+          'I wrote 38 guides and 12 runbooks and used real charging messages in hands-on training. The on-call guide maps 11 symptoms to 33 queries across BigQuery, MySQL and OpenSearch, with next steps for each result.',
+        ),
       ],
       engineeringViews: [
-        {
-          ko: '서비스 전체를 한 번에 나누기보다, 앱 없이도 성립해야 하는 충전 주문 경로만 먼저 분리해 위험을 줄이고 단계적으로 옮겼습니다.',
-          en: 'Instead of splitting everything at once, I first separated only the order path that must work without the app, reducing risk and migrating in stages.',
-        },
-        {
-          ko: '고객 알림의 실패 여부는 서버 응답 코드가 아니라 충전기 원시 로그로 판단했습니다. 응답이 늦어도 실제 충전은 시작되는 경우가 많아, 지연을 곧바로 실패로 보지 않도록 기준을 정했습니다.',
-          en: 'I judged whether a customer alert was truly a failure from raw charger logs rather than server status codes. Many delayed responses still led to a started session, so delays are no longer treated as failures by default.',
-        },
+        localized(
+          '예를 들어 첫 번째 차량의 종료 요청을 재처리할 때 두 번째 차량이 이미 연결돼 있을 수 있습니다. 첫 번째 충전의 종료 내역은 기록하되 두 번째 차량의 연결 상태와 자동 종료 조건은 유지합니다.',
+          'A second vehicle may be connected by the time the first vehicle’s stop request is replayed. The system records the first session’s end while preserving the second vehicle’s connection and stop rules.',
+        ),
+        localized(
+          'DB 복구와 결제 완료를 따로 확인했습니다. 충전 종료 요청을 재처리한 뒤 충전·주문·결제 기록을 대조해야 결제 요청이 빠진 주문도 찾을 수 있습니다.',
+          'I checked session recovery and payment delivery separately. Reconciling session, order and payment records exposed gaps that a successful replay alone would miss.',
+        ),
+        localized(
+          '설정 서버가 느려지자 캐시가 만료된 요청마다 원격 조회가 발생해 초당 호출이 17회에서 130회로 늘었습니다. 두 서비스가 기동할 때 설정을 한 번 읽고 전용 스레드가 2초 간격으로 갱신하도록 바꿨습니다.',
+          'As the configuration service slowed down, concurrent cache misses drove traffic from 17 to 130 calls per second. I changed both services to read once at startup and refresh on a background thread every two seconds.',
+        ),
+        localized(
+          '배터리 정보를 외부로 보내는 동안 다른 메시지가 대기하던 문제는 잠금 범위를 좁혀 해결했습니다. 충전 건과 동의 여부를 조회할 때만 수신 잠금을 유지하고, 배터리 전송은 별도 잠금으로 순서를 지켰습니다.',
+          'I narrowed the inbound lock to session and consent checks. A separate lock kept battery reports in order while allowing the charger to receive status acknowledgments during slow outbound calls.',
+        ),
       ],
       outcomes: [
+        localized(
+          '점검 중 받은 충전 종료 요청 280건을 모두 처리했습니다. 별도로 주문을 대조해 결제 요청이 누락된 한 건을 찾았고, 당일 수동으로 결제가 처리된 것까지 확인했습니다.',
+          'All 280 stop requests were processed. I found one missing payment request during a separate reconciliation and verified that the team corrected it manually that day.',
+        ),
+        localized(
+          '업그레이드가 끝난 뒤 임시 보관 기능은 제거했습니다. 이전 충전의 종료가 다음 충전에 영향을 주지 않도록 하는 검증 로직은 계속 사용합니다.',
+          'I removed the temporary buffering integration after the upgrade and kept the session checks that protect the next driver from a delayed stop.',
+        ),
+      ],
+      note: localized(
+        '운영 전 부하 시험에서 종료 요청 267건을 보관하고 다시 처리했습니다. 이 과정에서 발생한 이벤트 1,056건은 중복 발행되지 않았습니다.',
+        'In a staging load test, I buffered and replayed 267 stop requests and verified that none of the 1,056 resulting events were published twice.',
+      ),
+      tech: ['Kotlin', 'Spring Boot', 'OCPP', 'GCP Pub/Sub', 'MySQL', 'Redis', 'Kubernetes'],
+      comparisons: [
         {
-          ko: '앱 부가 기능의 장애나 외부 연동 지연이 충전 시작으로 번지지 않는 구조를 운영 환경에 적용했습니다.',
-          en: 'Put a structure in production that keeps app-feature outages and slow external integrations from spreading to charging starts.',
-        },
-        {
-          ko: '고객에게 잘못 가던 충전 실패 알림을 없애 불필요한 문의와 혼란을 줄였습니다.',
-          en: 'Removed false charging-failure alerts, reducing unnecessary customer confusion and inquiries.',
+          title: localized('설정 서버의 응답이 1.5초 늦어질 때', 'When the configuration service slows down'),
+          description: localized('같은 로컬 부하 시험에서 설정 서버 응답을 1.5초 지연시키고 갱신 방식만 바꿔 비교했습니다.', 'I injected a 1.5-second configuration service delay and compared both refresh strategies under the same local load.'),
+          columns: [localized('요청마다 만료 여부 확인', 'Refresh on cache miss'), localized('전용 스레드로 갱신', 'Background refresh')],
+          rows: [
+            {
+              label: localized('요청 처리', 'Request path'),
+              values: [
+                localized('캐시가 만료되면 각 요청이 원격 응답을 기다립니다.', 'Each request waits for a remote response on expiry.'),
+                localized('메모리에서 마지막으로 확인한 값을 읽습니다.', 'Requests read the last known value from memory.'),
+              ],
+            },
+            {
+              label: localized('초당 평균 조회', 'Mean remote calls/s'),
+              values: [localized('22.8회', '22.8'), localized('0.7회', '0.7')],
+            },
+            {
+              label: localized('호출 측 p99 지연', 'Caller p99 latency'),
+              values: [localized('1,004ms', '1,004 ms'), localized('15ms', '15 ms')],
+            },
+          ],
+          note: localized('갱신 실패 시 마지막 값을 유지합니다. 갱신 중 설정이 바뀐 경우 새 값을 덮어쓰지 않는지도 회귀 테스트로 확인했습니다.', 'A failed refresh preserves the last known value. A regression test also verifies that a refresh cannot overwrite a more recent change.'),
         },
       ],
-      note: {
-        ko: '새로 맡은 충전 플랫폼에서 구조 분리와 원인별 실패 해결을 함께 진행한 안정화 프로젝트입니다.',
-        en: 'A reliability project on a newly owned charging platform, combining structural isolation and root-cause failure fixes.',
-      },
-      tech: ['Kotlin', 'Spring Boot', 'OCPP', 'GCP Pub/Sub', 'Redis', 'Kubernetes'],
       diagrams: [
         {
           title: {
@@ -1632,17 +1671,18 @@ export const kakaoPiccomaPortfolio: PortfolioContent = {
       challenge: localized("현장 충전기의 연결·충전 상태에 따라 설치가 지연되며, 설치 보고와 목표 버전 부팅의 도착 순서도 달라질 수 있었습니다.", "Updates can be deferred while chargers are offline or in use, and installation reports and target-version boot events can arrive in either order."),
       company: localized('LG유플러스 볼트업', 'LG Uplus VoltUp'),
       actions: [
-        localized("공통 계약·충전 서버·충전기 관리·배포 엔진·운영 화면을 연결해 국소 배포부터 단계별 확대, 이상 감지 시 자동 정지, 승인·롤백까지 구현하고 운영 출시", "Built a rollout engine and console that expand updates from a small group of chargers, pause when problems appear, and support approval and rollback"),
-        localized("충전 중·연결 없음·설치 전 실패를 설치 뒤 이상과 구분하고, 처리 대기·재시도 단계와 제한된 자동 재시도를 설계해 배포 상태 정합성 보강", "Deferred updates for chargers in use or offline, retried failed update attempts within set limits, and handled faults after installation separately"),
+        localized('소수의 충전기로 시작해 상태를 확인한 뒤 대상 범위를 넓히는 배포 엔진과 관리 화면을 개발했습니다. 충전 중이거나 연결이 끊긴 기기는 대기시키고, 설치 전 실패한 요청은 횟수를 제한해 재시도합니다.', 'I built a rollout engine and console that expand an update from a small group of chargers after health checks. Busy or offline chargers wait, and failures before installation get a limited number of retries.'),
+        localized('현재 단계가 끝나도 앞서 업데이트한 충전기를 계속 관찰합니다. 반복 부팅이나 연결 장애가 기준을 넘으면 배포를 멈추고 운영자가 재개 또는 롤백을 결정합니다.', 'Monitoring continues across earlier groups after each stage ends. Repeated boots or connectivity problems can pause the rollout for an operator to resume or roll back.'),
         localized("실제 설치(약 20분)가 요청 만료(15분)보다 길어 '만료'로 남던 충전기를, 설치 완료 보고와 목표 버전 부팅 기준으로 판정하도록 바꿔 운영자의 수기 확인을 없앴습니다.", "Fixed chargers left as 'expired' because installation (about 20 minutes) outlasted the 15-minute request timeout: completion is now judged by the install report plus a boot on the target version, removing manual checks by operators."),
       ],
       engineeringViews: [
         localized("설치 보고와 목표 버전 부팅을 함께 확인해 완료를 판정하고, 두 신호의 도착 순서가 바뀌는 경우를 처리했습니다.", "Marked an update complete only after the charger reported installation and booted into the target firmware, regardless of which signal arrived first."),
       ],
       outcomes: [
-        localized("2026년 11월 단계적 배포를 운영에 출시하고, 처리 대기와 자동 재시도를 보강했습니다.", "Launched staged rollout in production in November 2026 and added safeguards for deferred work and automatic retries."),
+        localized('2단계에서 업데이트한 충전기 한 대가 설치 후 추가 부팅을 다섯 번째로 보고하자, 진행 중이던 4단계 배포가 자동으로 멈추고 대기 중인 업데이트 요청 20건이 취소됐습니다.', 'When a charger updated in stage two reported its fifth additional boot after installation, the rollout automatically paused at stage four and cancelled 20 pending updates.'),
+        localized('같은 버전으로 부팅한 충전기 558대의 기록을 대조했습니다. 설치 후 53분 사이에 부팅을 7회 추가로 보고한 기기는 한 대였습니다.', 'I compared boot records from 558 chargers running the same version. One unit reported seven additional boots in 53 minutes after installation.'),
       ],
-      note: localized("운영 화면에서 배포 단계와 처리 대기·재시도 상태를 확인할 수 있도록 구성했습니다.", "The operations console exposes rollout progress and the status of deferred work and retries."),
+      note: localized('배포를 멈춘 시점과 이상 징후가 발생한 기기의 설치 단계가 다를 수 있어 두 단계를 함께 기록했습니다.', 'I recorded both the active rollout stage and the affected charger’s installation stage so operators could trace a delayed fault.'),
       tech: ["Kotlin", "Spring Boot", "GCP Pub/Sub", "React", "TypeScript"],
     },
     {
@@ -2237,8 +2277,8 @@ export const kakaoPiccomaPortfolio: PortfolioContent = {
           en: 'Defined the Flutter hybrid structure and designed the boundary between WebView screens and native capability calls for a two-month Android/iOS launch.',
         },
         {
-          ko: 'JSBridge를 통해 프론트엔드가 새창, 외부 URL, QR 스캔, 카메라 권한, 앱 메시지, 강제 업데이트 같은 네이티브 기능을 호출하는 규약을 구현했습니다.',
-          en: 'Implemented the JSBridge contract that lets the frontend call native features such as new-window handling, external URLs, QR scanning, camera permission, app messages, and forced updates.',
+          ko: 'JavaScript 브리지로 웹 화면에서 새 창, 외부 링크, QR 스캔, 카메라 권한, 앱 메시지와 필수 업데이트를 처리할 수 있게 했습니다.',
+          en: 'I built a JavaScript bridge for new windows, external links, QR scanning, camera permissions, app messages and mandatory updates.',
         },
         {
           ko: 'QR 인식 경험을 제어하기 위해 ML Kit 기반 커스텀 QR 스캐너 페이지와 반응형 스캔 UI를 구현하고 기존 스캐너 의존성을 줄였습니다.',
@@ -2250,10 +2290,14 @@ export const kakaoPiccomaPortfolio: PortfolioContent = {
         },
       ],
       engineeringViews: [
-        {
-          ko: '하이브리드 앱에서 WebView는 빠른 화면 확장성을 맡고, 네이티브 계층은 OS 권한과 하드웨어 기능을 맡도록 경계를 분리했습니다. JSBridge는 이 둘 사이의 제품 계약으로 보고, 프론트엔드가 호출할 수 있는 기능을 명시적인 메시지 흐름으로 정리했습니다.',
-          en: 'In the hybrid app, WebView owns fast surface iteration while the native layer owns OS permissions and hardware capabilities. I treated JSBridge as the product contract between them and organized callable frontend features into explicit message flows.',
-        },
+        localized(
+          '첫 화면은 기기별 화면 여백을 알아야 표시할 수 있었습니다. iOS와 Android에서 문서를 생성할 때 화면 여백과 기기 정보를 먼저 전달해 페이지 로드가 끝날 때까지 기다리던 절차를 없앴습니다.',
+          'The first screen needed the device’s safe-area insets before it could render. I supplied the insets and device information at document creation on iOS and Android so the screen no longer had to wait for the page load event.',
+        ),
+        localized(
+          '문서 시작 시점의 스크립트를 지원하지 않는 WebView에서는 로드 완료 후 값을 전달합니다. 두 플랫폼의 빌드와 Flutter 테스트 26건으로 검증했습니다.',
+          'WebViews without document-start scripting still receive the values after page load. I verified both platform builds and all 26 Flutter tests.',
+        ),
         {
           ko: 'QR 스캔과 카메라 권한은 충전 시작의 핵심 진입점이라 단순 패키지 적용보다 기기별 레이아웃, lifecycle, 권한 상태를 앱 UX 안에서 제어할 수 있게 만드는 데 초점을 뒀습니다.',
           en: 'Because QR scanning and camera permission are key entry points for starting a charge, I focused on controlling device layout, lifecycle, and permission states inside the app UX rather than just wrapping a scanner package.',
@@ -2694,12 +2738,12 @@ export const kakaoPiccomaPortfolio: PortfolioContent = {
       slug: 'devops-automation',
       visual: 'voltup-workflow-preview',
       title: {
-        ko: 'Voltup Workflow: CI 자동화와 DevOps 표준화',
-        en: 'Voltup Workflow: CI Automation and DevOps Standardization',
+        ko: 'AI 코드 리뷰 도구와 CI/CD 자동화',
+        en: 'AI Code Review and CI/CD Automation',
       },
       indexLabel: {
-        ko: 'Voltup Workflow (CI 자동화)',
-        en: 'Voltup Workflow (CI Automation)',
+        ko: '코드 리뷰 시연 · CI/CD',
+        en: 'Review demo · CI/CD',
       },
       period: {
         ko: '2024.10 - 현재',
@@ -2709,28 +2753,22 @@ export const kakaoPiccomaPortfolio: PortfolioContent = {
         ko: 'LG유플러스 볼트업',
         en: 'LG Uplus VoltUp',
       },
-      roleLabel: {
-        ko: '조직 공통 PR 자동화 workflow, repo-local 운영 문맥, Vault-local sync, CI/CD 표준화',
-        en: 'Org-wide PR automation workflow, repo-local operational context, Vault-local sync, and CI/CD standardization',
-      },
-      summary: {
-        ko:
-          'Voltup Workflow는 PR 리뷰·본문 작성·보안 검토·알림, 로컬 환경 셋업, 내부 API 연동, 서비스/앱 배포를 재사용 가능한 workflow와 CI 자동화로 묶은 프로젝트입니다. LiteLLM 프록시와 LLM 기본 모델을 단일 정본으로 관리하고, 저장소별 문맥을 읽는 공용 워크플로 및 4개 MSA의 Pub/Sub 종료 표준을 구축해 리뷰 품질과 릴리즈 안정성을 함께 높였습니다.',
-        en:
-          'Voltup Workflow packages recurring engineering work—PR reviews and descriptions, security checks, notifications, local setup, internal API integration, and deployments—into reusable workflows and CI automation. It centralizes LLM access through LiteLLM, applies shared defaults across repositories, and standardizes Pub/Sub shutdown across four microservices to improve review quality and release reliability.',
-      },
-      challenge: {
-        ko:
-          'MSA가 늘수록 코드 리뷰 기준, 마이크로서비스별 작업 컨벤션, 반복 작업 방식, 로컬 환경값 전달, 내부 API 호출 방식, 배포 절차가 사람마다 달라지기 쉬웠습니다. 개발과 운영이 분리된 상황에서는 이런 drift가 리뷰 누락, 환경 불일치, 배포 실패, 운영자 도구 호출 경계 불명확성으로 이어질 수 있어 공통 workflow와 자동화 체계가 필요했습니다.',
-        en:
-          'As the service landscape grew, review standards, microservice conventions, recurring task patterns, local secret delivery, internal API usage, and release procedures became inconsistent across engineers. With development and operations owned by different teams, those inconsistencies increased the risk of missed reviews, environment drift, failed releases, and unclear access boundaries for internal tools.',
-      },
+      roleLabel: localized('팀 공용 리뷰 도구와 CI/CD 운영 절차 설계·개발', 'Shared review tooling and CI/CD automation'),
+      summary: localized(
+        '팀이 쓰는 CI에서 코드 리뷰, 변경 요약, 배포 전 확인 절차를 자동화했습니다. 로컬 리뷰 도구에서는 개발자가 변경 코드와 기존 논의를 함께 보며 AI가 제안한 의견을 검토하고 게시할 수 있습니다.',
+        'I automated first-pass code reviews, change summaries and pre-deployment checks in shared CI. I also built a local tool where reviewers can compare AI suggestions with the code and prior discussion before publishing.',
+      ),
+      challenge: localized(
+        '여러 저장소에 걸친 변경을 검토할 때는 코드와 기존 피드백을 오가며 이미 반영한 의견을 가려내야 했습니다. AI가 검토하는 동안 사람이 고친 초안과 메모도 보존해야 했습니다.',
+        'Reviewers working across repositories needed to check which comments the author had already addressed. Any edits made to drafts and notes while an AI review was running also needed to survive.',
+      ),
       actions: [
         localized("호환성 사전 조사와 단계별 배포로 충전·인증·회원·외부 게이트웨이·링크 서비스의 Spring Boot 4 운영 전환을 수행하고, 충전 서버의 JSON 계약 6,965건을 전환 전후 동일하게 유지", "Assessed compatibility and migrated charging, authentication, user, external gateway, and link services to Spring Boot 4 in stages. Verified that the charger server produced the same JSON output for all 6,965 reference cases."),
         localized("취약점 검사와 제한된 버전 수정 PR 생성을 공용 CI로 표준화하고, 재검사·컴파일 검증을 자동 수정의 필수 단계로 구성", "Standardized dependency scanning and narrowly scoped version-update pull requests in shared CI, requiring rescanning and compilation before generating a fix"),
         localized("반복되던 의존성 다운로드 실패 대응을 빌드 이미지 8종의 공통 설정으로 옮겨 서비스별 미러 설정 변경 제거", "Centralized dependency-repository selection in eight build images, removing the need for service-specific mirror configuration when downloads fail"),
-        localized("AI 코드리뷰를 사람 판정 기준 평가 도구로 고쳐 나가 확인 실행 3회 연속 오탐 0건(0/12) 달성했습니다.", "Tuned the AI code review against human judgments with an evaluation tool, reaching zero false positives (0 of 12) in three consecutive confirmation runs."),
-        localized("사람이 평가한 리뷰 결과를 공용 규칙에 반영하고, 여러 관점의 검증과 대용량 PR의 분할·증분 검토를 구현했습니다.", "Fed human review judgments back into shared review rules, added checks from multiple perspectives, and enabled segmented and incremental review of large pull requests."),
+        localized('로컬 리뷰 화면과 MCP 서버가 같은 메모와 초안을 읽도록 연결했습니다. Claude Code와 Codex에서 과제별 PR을 검토하고, 근거가 있는 의견을 골라 미리 본 뒤 GitHub에 게시할 수 있습니다.', 'I connected a local review interface and a Model Context Protocol (MCP) server to the same drafts and notes. Reviewers can use Claude Code or Codex to check related pull requests, preview comments and publish selected feedback to GitHub.'),
+        localized('운영 점검과 장애 분석 등 44개 업무 절차를 팀 저장소로 옮겼습니다. 변경 시 PR을 자동으로 생성하고 팀원이 필요한 절차만 골라 설치하고 갱신할 수 있게 했습니다.', 'I packaged 44 workflows for tasks such as operational checks and incident analysis. Changes open pull requests automatically, and teammates can install and update only the workflows they need.'),
+        localized('사람이 평가한 리뷰 결과를 공용 규칙에 반영하고 대규모 PR을 나눠 검토하도록 했습니다. 확인 시험을 세 번 연속 실행한 결과 매번 12건 중 오탐은 0건이었습니다.', 'I used human judgments to refine review rules and split large changes into smaller reviews. Three consecutive validation runs each produced zero false positives across 12 cases.'),
         {
           ko: 'LiteLLM 프록시와 LLM 기본 모델 단일 정본을 여러 MSA 저장소에 적용하고, 코드 리뷰·PR 본문 생성·보안성 검토 기안·Slack 알림을 공용 workflow에서 재사용하도록 표준화했습니다.',
           en: 'Rolled out a LiteLLM proxy and centrally managed model defaults across microservice repositories, standardizing code review, PR-description generation, security-review drafts, and Slack notifications as reusable workflows.',
@@ -2786,8 +2824,8 @@ export const kakaoPiccomaPortfolio: PortfolioContent = {
       ],
       engineeringViews: [
         {
-          ko: 'AI 도입을 “모델 하나 붙이기”가 아니라 운영 체계 설계 문제로 봤습니다. `/voltup-review`, `/voltup-pr`, `pr-changes-detector`가 각자 다른 PR 운영 문제를 맡되 저장소별 context와 template을 읽도록 만들어, 공통 workflow는 유지하면서 서비스별 운영 문맥은 잃지 않게 했습니다.',
-          en: 'Built shared workflows for code review, pull request descriptions, and change summaries. Each workflow uses the repository’s own context and templates.',
+          ko: '검토 도중 변경된 메모와 초안은 AI 결과로 덮어쓰지 않습니다. 새 의견은 검토자가 직접 선택한 경우에만 게시합니다.',
+          en: 'Results never overwrite notes or drafts edited during a review. Only feedback explicitly selected by the reviewer is published.',
         },
         {
           ko: '로컬 환경 셋업은 “누가 비밀값을 전달하느냐”보다 “Vault와 local 환경을 직접 동기화해 인증된 개발자가 같은 기준의 설정을 자동으로 받게 하자”는 방향으로 풀었습니다. 공개 저장이나 수동 배포 대신 Vault CLI 인증을 전제로 yaml 생성과 인증서 갱신을 자동화해, 키가 늘어나도 개발자 간 동기화가 흐트러지지 않도록 만들었습니다.',
@@ -2812,8 +2850,8 @@ export const kakaoPiccomaPortfolio: PortfolioContent = {
           en: 'Removed the intake and in-flight loss window during normal node drains and rolling deployments, establishing a reusable shutdown contract across four services.',
         },
         {
-          ko: '조직 공통 `voltup-workflow`와 마이크로서비스별 repo-local context 체계를 만들어, 신규 저장소나 신규 작업도 같은 PR 리뷰, PR 본문, 변경사항 요약 기준과 운영 컨벤션으로 빠르게 온보딩할 수 있게 했습니다.',
-          en: 'Established the org-wide `voltup-workflow` plus repo-local context patterns, allowing new repositories and workstreams to onboard under the same PR review, PR description, change-summary, and operational conventions.',
+          ko: '팀 공용 저장소에 로컬 리뷰 도구와 MCP 서버의 설치·배포 절차를 추가했습니다. 예시 PR로 검토부터 게시까지 실습할 수 있는 가이드도 작성했습니다.',
+          en: 'I added installation and release instructions for the local tool and MCP server to the team repository, along with a walkthrough using a sample pull request.',
         },
         {
           ko: '민감한 환경값을 저장소에 두지 않으면서도 Vault와 local 환경을 바로 동기화해, 키가 추가될 때도 개발자 간 설정 sync가 자동으로 유지되도록 만들었습니다.',
@@ -2828,11 +2866,8 @@ export const kakaoPiccomaPortfolio: PortfolioContent = {
           en: 'Standardized internal operations-console APIs and mobile delivery authentication, reducing recurring security and operational risks as internal tools and app-release workflows expanded.',
         },
       ],
-      note: {
-        ko: '개발/운영 사이에서 반복되는 리뷰, 환경 drift, 배포 실패, 내부 도구 호출 경계를 workflow와 자동화로 줄여 운영 효율과 릴리즈 안정성을 높인 프로젝트입니다.',
-        en: 'A workflow automation project that improves operational efficiency and release reliability by reducing repeated review work, environment drift, delivery failures, and ambiguity at internal-tool boundaries.',
-      },
-      tech: ['Vault CLI', 'Gradle Kotlin DSL', 'GitHub Actions', 'Jenkins', 'ArgoCD', 'Workload Identity', 'Firebase CLI', 'LLM', 'GitHub Copilot', 'Claude Code', 'gcloud CLI'],
+      note: localized('로컬 리뷰 도구 테스트 98건과 공용 리뷰 엔진 테스트 164건을 통과했습니다. 새 환경에서 설치와 재실행, 초안 저장, 메모 동기화까지 확인했습니다.', 'The local tool passed 98 tests and the shared review engine passed 164. I also verified a clean install, restart, draft persistence and note synchronization.'),
+      tech: ['Vault CLI', 'Gradle Kotlin DSL', 'GitHub Actions', 'Jenkins', 'ArgoCD', 'Workload Identity', 'Firebase CLI', 'MCP', 'GitHub Copilot', 'Claude Code', 'Codex', 'gcloud CLI'],
       diagrams: [
         {
           title: {

@@ -1,0 +1,203 @@
+---
+import type { Lang } from '@/lib/resume-types';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = (ko: string, en: string) => lang === 'ko' ? ko : en;
+const findings = [
+  {
+    file: 'Booking.kt',
+    line: 24,
+    title: t('중복 알림', 'Duplicate emails'),
+    diff: [
+      ['22', ' ', 'fun cancel(id: Long) {'],
+      ['23', '−', '  if (!cancelOnce(id)) return'],
+      ['23', '+', '  cancelOnce(id)'],
+      ['24', '+', '  sendEmail(id)'],
+      ['25', ' ', '}'],
+    ],
+    claude: t('이미 취소된 예약은 cancelOnce가 false를 반환합니다. 이 값을 무시하면 메일이 또 발송됩니다.', 'cancelOnce returns false for an already cancelled booking. Ignoring that result sends another email.'),
+    codex: t('같은 예약을 두 번 취소해 보세요. 예약 상태는 한 번 바뀌지만 메일은 두 번 발송됩니다.', 'Cancel the same booking twice. The state changes once, but sendEmail runs twice.'),
+    draft: t('같은 예약에 취소 요청이 다시 오면 메일이 중복 발송됩니다. 이번 PR에서 취소 상태로 바뀐 경우에만 메일을 보내고, 재시도해도 메일이 한 번만 발송되는지 테스트해 주세요.', 'A repeated cancellation sends another email. Please send it only when the booking changes state and add a test that retries the cancellation and verifies a single email.'),
+  },
+  {
+    file: 'Refund.kt',
+    line: 13,
+    title: t('환불액 계산', 'Refund amount'),
+    diff: [
+      ['11', ' ', 'fun refund(price: Long): Long {'],
+      ['12', ' ', '  val rate = 80L'],
+      ['13', '−', '  return price * rate / 100'],
+      ['13', '+', '  return price / 100 * rate'],
+      ['14', ' ', '}'],
+    ],
+    claude: t('정수 나눗셈을 먼저 하면 100원 미만의 금액이 계산에서 빠집니다.', 'Integer division discards the remainder before the percentage is applied.'),
+    codex: t('1,250원의 80%는 1,000원입니다. 변경된 식은 12에 80을 곱해 960원을 반환합니다.', 'At 80%, a price of 1,250 should return 1,000. The new expression multiplies 12 by 80 and returns 960.'),
+    draft: t('1,250원 결제 건의 환불액이 1,000원에서 960원으로 줄어듭니다. 이번 PR에서 비율을 곱한 뒤 나누도록 계산 순서를 복원하고 이 금액으로 테스트해 주세요.', 'The refund for 1,250 drops from 1,000 to 960. Please multiply before dividing and cover this amount in a regression test.'),
+  },
+];
+---
+
+<section id="review-deck-demo" class="deck" aria-labelledby="deck-title">
+  <div class="intro">
+    <span class="eyebrow">Interactive demo</span>
+    <h3 id="deck-title">{t('Review Deck으로 코드 리뷰하기', 'Try a code review in Review Deck')}</h3>
+    <p>{t('코드와 두 모델의 의견을 비교하고 초안을 직접 고쳐 보세요. 선택한 의견만 미리보기에 담깁니다.', 'Compare two model suggestions with the code, edit the drafts and preview only the comments you select.')}</p>
+  </div>
+  <div class="window">
+    <div class="bar">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/>
+        <path d="M6 7v10M18 17V9a4 4 0 0 0-4-4h-3m3-3-3 3 3 3"/>
+      </svg>
+      <span>#42</span>
+      <strong>{t('예약 취소 알림과 환불 처리', 'Booking cancellations and refunds')}</strong>
+      <small>{t('가상 PR', 'Sample PR')}</small>
+    </div>
+    <div class="switcher" role="group" aria-label={t('검토 항목', 'Review findings')}>
+      {findings.map((finding, index) => (
+        <button type="button" data-switch aria-pressed={index === 0 ? 'true' : 'false'} aria-controls={`review-finding-${index}`}>
+          <span>0{index + 1}</span>{finding.title}
+        </button>
+      ))}
+    </div>
+    {findings.map((finding, index) => (
+      <div class="finding" data-finding id={`review-finding-${index}`} hidden={index !== 0}>
+        <div class="evidence">
+          <div class="diff">
+            <div class="file"><b>{finding.file}</b><span>L{finding.line}</span></div>
+            <code>{finding.diff.map(([line, sign, source]) => (
+              <span class:list={['row', { plus: sign === '+', minus: sign === '−' }]}>
+                <i>{line}</i><b>{sign}</b><span>{source}</span>
+              </span>
+            ))}</code>
+          </div>
+          <div class="ai"><b>Claude</b><p>{finding.claude}</p></div>
+          <div class="ai"><b>Codex</b><p>{finding.codex}</p></div>
+        </div>
+        <div class="editor">
+          <label for={`review-draft-${index}`}>{t('내 리뷰 초안', 'My review draft')}</label>
+          <textarea id={`review-draft-${index}`} rows="6" maxlength="800" spellcheck="false" autocomplete="off">{finding.draft}</textarea>
+          <label class="include"><input type="checkbox" checked={index === 0}/>{t('이 의견 포함', 'Include this comment')}</label>
+        </div>
+      </div>
+    ))}
+    <div class="footer">
+      <p>{t('가상 코드와 예시 답변입니다. 입력 내용은 저장하거나 전송하지 않습니다.', 'Sample code and suggestions. Your edits stay on this page and are never submitted.')}</p>
+      <button type="button" data-open aria-haspopup="dialog">{t('리뷰 미리보기', 'Preview comments')} <span aria-live="polite" data-count>1</span></button>
+    </div>
+  </div>
+  <dialog aria-labelledby="preview-heading">
+    <h3 id="preview-heading">{t('선택한 리뷰 의견', 'Selected comments')}</h3>
+    {findings.map(finding => (
+      <div class="comment" data-comment>
+        <b>{finding.file} · L{finding.line}</b>
+        <p></p>
+      </div>
+    ))}
+    <button type="button" data-close>{t('편집으로 돌아가기', 'Back to editing')}</button>
+  </dialog>
+</section>
+
+<script>
+  const deck = document.querySelector<HTMLElement>('#review-deck-demo');
+  if (deck) {
+    const switches = deck.querySelectorAll<HTMLButtonElement>('[data-switch]');
+    const comments = deck.querySelectorAll<HTMLElement>('[data-comment]');
+    const preview = deck.querySelector<HTMLDialogElement>('dialog')!;
+    const open = deck.querySelector<HTMLButtonElement>('[data-open]')!;
+    const count = deck.querySelector<HTMLElement>('[data-count]')!;
+    const findings = Array.from(deck.querySelectorAll<HTMLElement>('[data-finding]'), panel => ({
+      panel,
+      draft: panel.querySelector('textarea')!,
+      checkbox: panel.querySelector('input')!,
+    }));
+
+    function syncPreview() {
+      let selected = 0;
+      findings.forEach(({ draft, checkbox }, i) => {
+        const text = draft.value.trim();
+        const include = checkbox.checked && text.length > 0;
+        comments[i].hidden = !include;
+        comments[i].querySelector('p')!.textContent = include ? text : '';
+        if (include) selected++;
+      });
+      count.textContent = String(selected);
+      open.disabled = selected === 0;
+    }
+
+    switches.forEach((button, index) => {
+      button.addEventListener('click', () => {
+        findings.forEach(({ panel }, i) => {
+          panel.hidden = i !== index;
+          switches[i].setAttribute('aria-pressed', String(i === index));
+        });
+      });
+    });
+    deck.addEventListener('input', syncPreview);
+    open.addEventListener('click', () => preview.showModal());
+    deck.querySelector('[data-close]')!.addEventListener('click', () => preview.close());
+    syncPreview();
+  }
+</script>
+
+<style>
+  .deck { container-type: inline-size; scroll-margin-top: 2rem; color: #162d41; font-size: 14px; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }
+  .intro { margin-bottom: 16px; }
+  .eyebrow { font-size: 11px; color: #036365; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+  .deck h3 { font-size: 21px; font-weight: 650; line-height: 1.35; margin: 5px 0; letter-spacing: -.025em; }
+  .intro p, .footer p { color: #53677b; }
+  .window { background: white; border-radius: 18px; border: 1px solid #d9e3e9; overflow: hidden; box-shadow: 0 16px 36px -24px #112d4540; }
+  .bar, .file, .switcher, .footer, .include, .deck button { display: flex; align-items: center; gap: 9px; }
+  .bar { padding: 16px 20px; background: #102435; color: white; }
+  .bar svg, .bar span { color: #79e0cf; flex-shrink: 0; }
+  .bar span, .switcher span, .comment b { font: 600 12px ui-monospace, monospace; }
+  .bar small { margin-left: auto; white-space: nowrap; color: #ceedea; border: 1px solid #466274; padding: 2px 8px; border-radius: 6px; }
+  .switcher { border-bottom: 1px solid #dde6ee; padding: 0 18px; gap: 18px; }
+  .deck button { cursor: pointer; justify-content: center; font-size: 14px; font-weight: 600; min-height: 44px; }
+  .switcher button { padding: 11px 4px; color: #54667a; border-bottom: 3px solid transparent; }
+  .switcher [aria-pressed="true"] { color: #006a63; border-color: #00867a; }
+  .switcher button:hover { color: #00514f; background: #f3fafb; }
+  .deck :focus-visible { outline: 3px solid #0c87c5; outline-offset: -3px; }
+  .finding:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+  .editor, .evidence { padding: 20px; min-width: 0; }
+  .diff { background: #152535; color: #e5edf5; border-radius: 10px; overflow: hidden; }
+  .file { padding: 8px 12px; border-bottom: 1px solid #324758; font-size: 12px; }
+  .file span { color: #9eb2c4; }
+  .diff code { display: block; font: 12px/1.9 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 8px 0; }
+  .row { display: grid; grid-template-columns: 31px 18px minmax(0, 1fr); padding-right: 8px; white-space: pre-wrap; }
+  .row i { text-align: center; color: #a7bacc; font-style: normal; }
+  .plus { background: #10443f; color: #a4f1d1; }
+  .minus { background: #492a39; color: #ffbdc0; }
+  .ai { display: grid; grid-template-columns: 52px 1fr; gap: 8px; margin-top: 14px; font-size: 13px; }
+  .ai b { color: #a74a24; }
+  .ai + .ai b { color: #046969; }
+  .editor { display: flex; flex-direction: column; gap: 10px; background: #f5f8fa; border-left: 1px solid #dfe7ed; font-weight: 600; }
+  .editor textarea { font: inherit; font-size: 15px; line-height: 1.7; font-weight: 400; background: white; border: 1px solid #b7c9d4; width: 100%; border-radius: 10px; padding: 12px; flex: 1 0 auto; resize: vertical; }
+  .include { min-height: 36px; cursor: pointer; }
+  .include input { width: 17px; height: 17px; accent-color: #006c68; }
+  .footer { padding: 14px 20px; border-top: 1px solid #dde6ee; justify-content: space-between; gap: 16px; }
+  .footer p { font-size: 12px; }
+  .footer button, dialog button { background: #00685e; color: white; border-radius: 9px; padding: 9px 15px; flex-shrink: 0; }
+  .footer button:disabled { background: #657582; cursor: not-allowed; }
+  .footer span { background: #ffffff30; border-radius: 5px; padding: 0 6px; }
+  dialog { width: min(540px, 92vw); margin: auto; padding: 24px; border-radius: 18px; color: inherit; max-height: 85dvh; overflow-y: auto; }
+  dialog::backdrop { background: #0e2439a8; }
+  .comment { margin: 16px 0; border-top: 1px solid #d9e3e9; padding-top: 12px; }
+  .comment b { color: #006a63; }
+  .comment p { margin-top: 6px; white-space: pre-wrap; }
+  @container (max-width: 660px) {
+    .finding:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+    .editor textarea { font-size: 16px; }
+    .editor { border-left: 0; border-top: 1px solid #dfe7ed; }
+    .evidence, .editor, .footer, .bar { padding: 14px; }
+    .switcher { gap: 10px; padding: 0 10px; }
+    .switcher button { flex: 1; font-size: 13px; line-height: 1.35; }
+    .footer { flex-direction: column-reverse; gap: 8px; }
+    .footer button { width: 100%; }
+    .diff code { font-size: 11.5px; }
+  }
+</style>

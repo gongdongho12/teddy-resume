@@ -1,5 +1,6 @@
 ---
 import type { Lang } from '@/lib/resume-types';
+import ReviewDeckDemo from './ReviewDeckDemo.astro';
 
 interface Props {
   lang: Lang;
@@ -140,6 +141,8 @@ const labels = isKo
       doneBody: 'Manual PR notes are preserved; only the voltup-pr marker block is replaced.',
     };
 ---
+
+<ReviewDeckDemo lang={lang} />
 
 <section class="rounded-[1.35rem] border border-slate-900/10 bg-[linear-gradient(180deg,#f9fbfd_0%,#eef7f3_100%)] p-4 sm:p-5">
   <div class="max-w-3xl">

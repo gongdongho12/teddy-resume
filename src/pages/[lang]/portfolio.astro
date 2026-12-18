@@ -1,4 +1,7 @@
 ---
+import DemoLinks from '@/components/lab/DemoLinks.astro';
+import FirmwareDemo from '@/components/lab/FirmwareDemo.astro';
+import ChargerDemo from '@/components/lab/ChargerDemo.astro';
 import CommonHead from '@/components/CommonHead.astro';
 import ContactVisibilityToggle from '@/components/ContactVisibilityToggle.astro';
 import LanguageSwitcher from '@/components/LanguageSwitcher.astro';
@@ -317,6 +320,7 @@ const sectionLabels =
             <p class="max-w-3xl text-base leading-8 text-slate-700 [overflow-wrap:anywhere] sm:text-lg">
               {portfolioText(content.intro, lang)}
             </p>
+            <DemoLinks lang={lang} />
           </div>
 
           <div class="grid gap-4 sm:grid-cols-3">
@@ -553,6 +557,9 @@ const sectionLabels =
                   }))}
                 />
               ) : null}
+
+              {project.slug === 'fota-staged-rollout' && <FirmwareDemo lang={lang} />}
+              {project.slug === 'charger-gateway-scale' && <ChargerDemo lang={lang} />}
 
               {project.visual === 'voltbot-agent-platform' && (
                 <VoltbotAgentPlatformPreview lang={lang} />

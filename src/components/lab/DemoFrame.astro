@@ -1,0 +1,65 @@
+---
+import type { Lang } from '@/lib/i18n';
+interface Props { id: string; lang: Lang; title: string; intro: string; label: string }
+const { id, lang, title, intro, label } = Astro.props;
+---
+<section id={id} lang={lang} aria-labelledby={id + '-title'} class="ev-lab">
+  <p class="lab-kicker">Interactive demo <span> / </span>{lang === 'ko' ? '가상 데이터' : 'Sample data'}</p>
+  <h3 id={id + '-title'}>{title}</h3>
+  <p class="lab-intro">{intro}</p>
+  <div class="lab-surface">
+    <div class="lab-bar">
+      <span class="lab-mark" aria-hidden="true"><slot name="icon" /></span>
+      <b>{label}</b>
+      <button type="button" data-reset>
+        <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>
+        {lang === 'ko' ? '초기화' : 'Reset'}
+      </button>
+    </div>
+    <slot />
+  </div>
+</section>
+
+<style is:global>
+  .ev-lab {
+    --ink: #142d40;
+    --subtle: #516879;
+    --line: #dce6ec;
+    --teal: #007369;
+    --rust: #ae4215;
+    container-type: inline-size;
+    scroll-margin-top: 2rem;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .ev-lab .lab-kicker { font-size: 11px; color: #036365; font-weight: 700; text-transform: uppercase; letter-spacing: .14em; }
+  .ev-lab .lab-kicker span { margin: 0 .5em; color: #719e9e; }
+  .ev-lab h3 { font-weight: 650; font-size: 22px; margin: 5px 0; letter-spacing: -.025em; line-height: 1.35; }
+  .ev-lab .lab-intro { margin-bottom: 16px; color: var(--subtle); }
+  .ev-lab .lab-surface { background: white; border-radius: 18px; border: 1px solid var(--line); overflow: hidden; box-shadow: 0 18px 40px -26px #112d4540; }
+  .ev-lab .lab-bar { display: flex; align-items: center; gap: 10px; background: #102435; padding: 10px 20px; color: white; }
+  .ev-lab .lab-mark { color: #79e0cf; flex-shrink: 0; }
+  .ev-lab [data-reset] { margin-left: auto; flex-shrink: 0; display: flex; align-items: center; gap: 6px; color: #ceedea; font-size: 12px; border-radius: 6px; padding: 0 8px; min-height: 38px; }
+  .ev-lab [data-reset]:hover { background: #284155; }
+  .ev-lab button { cursor: pointer; font-weight: 600; }
+  .ev-lab button:disabled { cursor: default; opacity: .6; }
+  .ev-lab :focus-visible { outline: 3px solid #238be4; outline-offset: -3px; }
+  .ev-lab .lab-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .ev-lab .lab-actions button { font-size: 14px; border-radius: 10px; padding: 10px 15px; min-height: 44px; border: 1px solid #c9d6de; color: #294356; background: white; }
+  .ev-lab .lab-actions .primary { background: #00685e; color: white; border-color: #00685e; }
+  .ev-lab .lab-actions .warn { color: #9f390f; background: #fff5eb; border-color: #f8cba8; }
+  .ev-lab .lab-actions button:hover:enabled { filter: brightness(.94); }
+  .ev-lab .lab-note { background: #edf8f6; color: #165755; border-radius: 10px; padding: 12px 14px; font-size: 13px; }
+  .ev-lab .lab-note[data-warning] { color: #88370e; background: #fff2e4; }
+  .ev-lab .lab-label { color: var(--subtle); font-size: 12px; font-weight: 600; }
+  .ev-lab [hidden] { display: none !important; }
+  @container (max-width: 520px) {
+    .ev-lab .lab-bar { padding: 9px 12px; gap: 7px; font-size: 13px; }
+    .ev-lab .lab-actions button { flex: 1 1 auto; padding: 10px; font-size: 13px; }
+    .ev-lab .lab-note { padding: 10px 12px; }
+  }
+</style>

@@ -1,0 +1,113 @@
+---
+import type { Lang } from '@/lib/i18n';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = (ko: string, en: string) => lang === 'ko' ? ko : en;
+---
+<section class="recovery">
+  <div class="heading">
+    <b>{t('충전 3건의 처리 상태', 'Three charging sessions')}</b>
+    <span data-db></span>
+  </div>
+  <div class="counters">
+    {[t('충전 중', 'Charging'), t('임시 보관', 'Buffered'), t('DB 반영', 'Recorded')].map(label => (
+      <div><span class="lab-label">{label}</span><b data-total></b></div>
+    ))}
+  </div>
+  <ul>
+    {['EV-001', 'EV-002', 'EV-003'].map((device,i) => (
+      <li>
+        <b>{device}</b>
+        <span>{[3.5, 7, 10.5][i].toFixed(2)} kWh</span>
+        <strong data-stop={'session-' + i}></strong>
+      </li>
+    ))}
+  </ul>
+  <p class="lab-note" role="status"></p>
+  <div class="lab-actions">
+    <button type="button" class="primary" data-replay></button>
+  </div>
+</section>
+
+<script>
+  const recovery = document.querySelector<HTMLElement>('#recovery-scenario');
+  if (recovery) {
+    const t = (ko: string, en: string) => recovery.closest<HTMLElement>('[lang]')?.lang === 'ko' ? ko : en;
+    const button = recovery.querySelector<HTMLButtonElement>('[data-replay]')!;
+    const status = recovery.querySelector<HTMLElement>('[data-db]')!;
+    const rows = recovery.querySelectorAll<HTMLElement>('[data-stop]');
+    const note = recovery.querySelector<HTMLElement>('.lab-note')!;
+    const counters = recovery.querySelectorAll<HTMLElement>('[data-total]');
+    // Track the charging session, not just the charger: the same unit can charge again.
+    const buffered = new Set<string>();
+    const recorded = new Set<string>();
+    let duplicate = false;
+    function render() {
+      const online = recorded.size > 0;
+      const waiting = buffered.size > 0;
+      const totals = [rows.length - buffered.size - recorded.size, buffered.size, recorded.size];
+      counters.forEach((el,i) => el.textContent = String(totals[i]));
+      rows.forEach(row => {
+        const session = row.dataset.stop!;
+        row.textContent = recorded.has(session) ? t('저장 완료', 'Saved')
+          : buffered.has(session) ? t('종료 요청 보관', 'Buffered') : t('충전 중', 'Charging');
+      });
+      status.textContent = online ? t('DB 정상', 'DB online') : t('DB 점검 중', 'DB offline');
+      status.toggleAttribute('data-maintenance', !online);
+      note.toggleAttribute('data-warning', waiting);
+      note.textContent = duplicate
+        ? t('이미 저장한 충전 건입니다. 같은 요청을 다시 받아도 종료 기록은 3건 그대로입니다.', 'Already recorded. Replaying the same requests leaves exactly three stop records.')
+        : online ? t('보관한 종료 요청 3건을 다시 처리했습니다. 같은 요청을 다시 보내 중복 여부를 확인해 보세요.', 'All three buffered requests have been recorded. Send them again to check for duplicates.')
+        : waiting ? t('충전은 끝났습니다. DB에 쓸 수 없어 종료 시각과 충전량을 임시 보관했습니다.', 'Charging stopped. The end times and meter readings are buffered until the database returns.')
+        : t('DB 점검 중에도 고객은 충전을 끝낼 수 있어야 합니다. 세 대의 충전을 종료해 보세요.', 'Drivers need to stop charging even while the database is offline. End all three sessions.');
+      button.textContent = duplicate ? t('다시 체험하기', 'Try again')
+        : online ? t('같은 요청 다시 보내기', 'Replay the same requests')
+        : waiting ? t('DB 복구 후 재처리', 'Restore DB and replay') : t('충전 3건 종료', 'End three sessions');
+    }
+
+    function reset() {
+      duplicate = false;
+      recorded.clear();
+      buffered.clear();
+      render();
+    }
+    button.addEventListener('click', () => {
+      if (duplicate) return reset();
+      if (!buffered.size && !recorded.size) {
+        rows.forEach(row => buffered.add(row.dataset.stop!));
+        return render();
+      }
+      const previous = recorded.size;
+      const requests = buffered.size ? buffered : Array.from(rows, row => row.dataset.stop!);
+      for (const id of requests) recorded.add(id);
+      buffered.clear();
+      duplicate = previous === recorded.size;
+      render();
+    });
+    recovery.closest('.ev-lab')!.querySelector('[data-reset]')!.addEventListener('click', () => {
+      if (!recovery.hidden) reset();
+    });
+    reset();
+  }
+</script>
+
+<style>
+  .recovery { display: grid; gap: 16px; padding: 20px; }
+  .heading, .counters, li { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  [data-db] { font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 6px; background: #e1f6ef; color: #06645c; }
+  [data-db][data-maintenance] { background: #fff1e1; color: #973600; }
+  .counters div { flex: 1; padding: 12px; background: #f2f7fa; border-radius: 10px; }
+  .counters b { display: block; font-size: 24px; font-weight: 650; }
+  .counters div:last-child { background: #e7f7f3; color: var(--teal); }
+  li { padding: 10px 0; font-size: 13px; color: var(--subtle); border-bottom: 1px solid var(--line); }
+  li b { font-family: ui-monospace, monospace; color: var(--ink); }
+  li span { margin-right: auto; margin-left: 8px; }
+  li strong { color: var(--teal); font-weight: 600; }
+  .lab-actions { justify-content: end; }
+  @container (max-width: 410px) {
+    .recovery { padding: 14px; gap: 12px; }
+    .counters div { padding: 10px 4px; text-align: center; }
+    li { font-size: 12px; gap: 4px; }
+    li span { margin-left: 0; }
+  }
+</style>
